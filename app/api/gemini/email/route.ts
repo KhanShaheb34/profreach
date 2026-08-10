@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getModel } from "@/lib/gemini";
+import {
+  GEMINI_FLASH_MODEL,
+  getGeminiClient,
+  getGeminiText,
+} from "@/lib/gemini";
 import { emailRequestSchema, emailResponseSchema } from "@/lib/api-schemas";
 import { parseAiJsonObject } from "@/lib/ai-json";
 
@@ -17,7 +21,7 @@ export async function POST(req: NextRequest) {
     }
     const { professor, profile, template, memory, apiKey } = parsedRequest.data;
 
-    const model = getModel(apiKey);
+    const client = getGeminiClient(apiKey);
 
     const prompt = `You are helping a graduate school applicant draft an email to a professor.
 
@@ -57,8 +61,11 @@ Return ONLY a JSON object:
 
     Return ONLY the JSON object, no markdown formatting.`;
 
-    const result = await model.generateContent(prompt);
-    const text = result.response.text();
+    const result = await client.models.generateContent({
+      model: GEMINI_FLASH_MODEL,
+      contents: prompt,
+    });
+    const text = getGeminiText(result);
     const parsedResponse = parseAiJsonObject(text, emailResponseSchema);
     return NextResponse.json(parsedResponse);
   } catch (error) {

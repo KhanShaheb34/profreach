@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getModel } from "@/lib/gemini";
+import {
+  GEMINI_FLASH_MODEL,
+  getGeminiClient,
+  getGeminiText,
+} from "@/lib/gemini";
 import { resumeResponseSchema } from "@/lib/api-schemas";
 import { parseAiJsonObject } from "@/lib/ai-json";
 import { MAX_RESUME_SIZE_BYTES } from "@/lib/constants";
@@ -29,17 +33,19 @@ export async function POST(req: NextRequest) {
     const bytes = await file.arrayBuffer();
     const base64 = Buffer.from(bytes).toString("base64");
 
-    const model = getModel(apiKey);
+    const client = getGeminiClient(apiKey);
 
-    const result = await model.generateContent([
-      {
-        inlineData: {
-          mimeType: file.type || "application/pdf",
-          data: base64,
+    const result = await client.models.generateContent({
+      model: GEMINI_FLASH_MODEL,
+      contents: [
+        {
+          inlineData: {
+            mimeType: file.type || "application/pdf",
+            data: base64,
+          },
         },
-      },
-      {
-        text: `Parse this resume/CV and extract structured information. Return ONLY a valid JSON object:
+        {
+          text: `Parse this resume/CV and extract structured information. Return ONLY a valid JSON object:
 {
   "name": "Full name",
   "email": "Email address",
@@ -55,10 +61,11 @@ export async function POST(req: NextRequest) {
 }
 
 Return ONLY the JSON object, no markdown formatting.`,
-      },
-    ]);
+        },
+      ],
+    });
 
-    const text = result.response.text();
+    const text = getGeminiText(result);
     const parsed = parseAiJsonObject(text, resumeResponseSchema);
     return NextResponse.json(parsed);
   } catch (error) {

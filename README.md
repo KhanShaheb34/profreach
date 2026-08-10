@@ -57,7 +57,7 @@ Your key is stored in your browser's localStorage and sent with each AI request 
 - **Framework**: [Next.js 16](https://nextjs.org) (App Router, Turbopack)
 - **Language**: TypeScript
 - **Styling**: [Tailwind CSS v4](https://tailwindcss.com) + [shadcn/ui](https://ui.shadcn.com)
-- **AI**: [Google Gemini 2.0 Flash](https://ai.google.dev) via `@google/generative-ai`
+- **AI**: [Google Gemini 3.6 Flash](https://ai.google.dev/gemini-api/docs/models/gemini-3.6-flash) via `@google/genai`
 - **Fonts**: IBM Plex Sans / Mono / Serif
 - **Storage**: localStorage + IndexedDB (documents), with custom event-driven reactivity (`useSyncExternalStore`)
 

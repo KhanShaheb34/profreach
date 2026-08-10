@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getModel } from "@/lib/gemini";
+import {
+  GEMINI_FLASH_MODEL,
+  getGeminiClient,
+  getGeminiText,
+} from "@/lib/gemini";
 import { memoryRequestSchema, memoryResponseSchema } from "@/lib/api-schemas";
 import { parseAiJsonArray } from "@/lib/ai-json";
 
@@ -15,7 +19,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ memories: [] });
     }
 
-    const model = getModel(apiKey);
+    const client = getGeminiClient(apiKey);
 
     const prompt = `Analyze this conversation exchange between a grad school applicant and an AI advisor about Professor ${professorName}.
 
@@ -35,8 +39,11 @@ Return ONLY a JSON array of strings, each being a concise memory item:
 
     Return ONLY the JSON array, no markdown formatting.`;
 
-    const result = await model.generateContent(prompt);
-    const text = result.response.text();
+    const result = await client.models.generateContent({
+      model: GEMINI_FLASH_MODEL,
+      contents: prompt,
+    });
+    const text = getGeminiText(result);
     const memories = parseAiJsonArray(text, memoryResponseSchema);
     return NextResponse.json({ memories: memories.filter((m) => m.trim()) });
   } catch (error) {

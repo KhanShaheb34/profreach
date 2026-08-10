@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { getModel } from "@/lib/gemini";
+import { GEMINI_FLASH_MODEL, getGeminiClient } from "@/lib/gemini";
 import { chatRequestSchema } from "@/lib/api-schemas";
 
 export async function POST(req: NextRequest) {
@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
     }
     const { message, professor, profile, memory, history, apiKey } = parsed.data;
 
-    const model = getModel(apiKey);
+    const client = getGeminiClient(apiKey);
 
     const systemContext = `You are an AI research advisor helping a graduate school applicant prepare to contact and work with professors.
 
@@ -44,7 +44,8 @@ Help the applicant with questions about this professor, their research, how to a
       parts: [{ text: msg.content }],
     }));
 
-    const chat = model.startChat({
+    const chat = client.chats.create({
+      model: GEMINI_FLASH_MODEL,
       history: [
         { role: "user", parts: [{ text: "System context: " + systemContext }] },
         {
@@ -59,14 +60,14 @@ Help the applicant with questions about this professor, their research, how to a
       ],
     });
 
-    const result = await chat.sendMessageStream(message);
+    const result = await chat.sendMessageStream({ message });
 
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
       async start(controller) {
         try {
-          for await (const chunk of result.stream) {
-            const text = chunk.text();
+          for await (const chunk of result) {
+            const text = chunk.text;
             if (text) {
               controller.enqueue(encoder.encode(text));
             }

@@ -1,16 +1,14 @@
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { GoogleGenAI, type GenerateContentResponse } from "@google/genai";
 
-export function getModel(apiKey: string) {
+export const GEMINI_FLASH_MODEL = "gemini-3.6-flash";
+
+export function getGeminiClient(apiKey: string) {
   if (!apiKey) throw new Error("Gemini API key not configured");
-  const genAI = new GoogleGenerativeAI(apiKey);
-  return genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
+  return new GoogleGenAI({ apiKey });
 }
 
-export function getGroundedModel(apiKey: string) {
-  if (!apiKey) throw new Error("Gemini API key not configured");
-  const genAI = new GoogleGenerativeAI(apiKey);
-  return genAI.getGenerativeModel({
-    model: "gemini-2.0-flash",
-    tools: [{ googleSearch: {} } as never],
-  });
+export function getGeminiText(response: GenerateContentResponse): string {
+  const text = response.text;
+  if (!text) throw new Error("Gemini returned an empty response");
+  return text;
 }

@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getGroundedModel } from "@/lib/gemini";
+import {
+  GEMINI_FLASH_MODEL,
+  getGeminiClient,
+  getGeminiText,
+} from "@/lib/gemini";
 import { lookupRequestSchema, lookupResponseSchema } from "@/lib/api-schemas";
 import { parseAiJsonObject } from "@/lib/ai-json";
 
@@ -17,7 +21,7 @@ export async function POST(req: NextRequest) {
     }
     const { query, apiKey } = parsedRequest.data;
 
-    const model = getGroundedModel(apiKey);
+    const client = getGeminiClient(apiKey);
 
     const prompt = `You are a research assistant helping find information about a professor for graduate school applications.
 
@@ -40,8 +44,14 @@ Return ONLY a valid JSON object with the following fields (use empty string or e
 
     Return ONLY the JSON object, no markdown formatting, no code blocks, no additional text.`;
 
-    const result = await model.generateContent(prompt);
-    const text = result.response.text();
+    const result = await client.models.generateContent({
+      model: GEMINI_FLASH_MODEL,
+      contents: prompt,
+      config: {
+        tools: [{ googleSearch: {} }],
+      },
+    });
+    const text = getGeminiText(result);
     const parsedResponse = parseAiJsonObject(text, lookupResponseSchema);
     return NextResponse.json(parsedResponse);
   } catch (error) {
