@@ -35,8 +35,10 @@ CLERK_SECRET_KEY=YOUR_SECRET_KEY
 ```
 
 Production AI routes fail closed unless a shared Upstash Redis rate limiter is
-configured. Add these deployment variables (local development uses an in-memory
-limiter):
+configured. The Vercel Upstash integration supplies `KV_REST_API_URL` and
+`KV_REST_API_TOKEN` automatically. For a manually managed Upstash database, add
+the variables below. Local development uses an in-memory limiter when neither
+credential pair is configured.
 
 ```bash
 UPSTASH_REDIS_REST_URL=YOUR_UPSTASH_REST_URL

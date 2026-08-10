@@ -1,7 +1,18 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const authMock = vi.hoisted(() => vi.fn());
+const distributedLimitMock = vi.hoisted(() => vi.fn());
 vi.mock("@clerk/nextjs/server", () => ({ auth: authMock }));
+vi.mock("@upstash/redis", () => ({ Redis: class Redis {} }));
+vi.mock("@upstash/ratelimit", () => ({
+  Ratelimit: class Ratelimit {
+    static fixedWindow() {
+      return {};
+    }
+
+    limit = distributedLimitMock;
+  },
+}));
 
 import {
   authorizeAiRequest,
@@ -14,6 +25,7 @@ import {
 afterEach(() => {
   vi.unstubAllEnvs();
   authMock.mockReset();
+  distributedLimitMock.mockReset();
 });
 
 describe("authorizeAiRequest", () => {
@@ -22,11 +34,32 @@ describe("authorizeAiRequest", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("UPSTASH_REDIS_REST_URL", "");
     vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "");
+    vi.stubEnv("KV_REST_API_URL", "");
+    vi.stubEnv("KV_REST_API_TOKEN", "");
 
     const result = await authorizeAiRequest();
 
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.response.status).toBe(503);
+  });
+
+  it("uses credentials injected by the Vercel Upstash integration", async () => {
+    authMock.mockResolvedValue({ userId: "user-1" });
+    distributedLimitMock.mockResolvedValue({
+      success: true,
+      remaining: 19,
+      reset: Date.now() + 60_000,
+      reason: undefined,
+    });
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", "");
+    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "");
+    vi.stubEnv("KV_REST_API_URL", "https://example.upstash.io");
+    vi.stubEnv("KV_REST_API_TOKEN", "test-token");
+
+    const result = await authorizeAiRequest();
+
+    expect(result.ok).toBe(true);
   });
 });
 
