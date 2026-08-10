@@ -11,6 +11,7 @@ import { useStorage } from "@/hooks/use-storage";
 import type { Professor, ChatMessage as ChatMessageType } from "@/lib/types";
 import { Send, Loader2, MessageSquare, X, Minus } from "lucide-react";
 import { toast } from "sonner";
+import { readChatStream } from "@/lib/chat-stream";
 
 export function ChatSection({ professor }: { professor: Professor }) {
   const [open, setOpen] = useState(false);
@@ -86,6 +87,7 @@ export function ChatSection({ professor }: { professor: Professor }) {
       const history = (messages || []).map((m) => ({
         role: m.role,
         content: m.content,
+        geminiParts: m.geminiParts,
       }));
 
       const res = await fetch("/api/gemini/chat", {
@@ -103,25 +105,17 @@ export function ChatSection({ professor }: { professor: Professor }) {
 
       if (!res.ok) throw new Error("Chat failed");
 
-      const reader = res.body?.getReader();
-      const decoder = new TextDecoder();
-      let fullContent = "";
-
-      if (reader) {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          const chunk = decoder.decode(value, { stream: true });
-          fullContent += chunk;
-          setStreamingContent(fullContent);
-        }
-      }
+      const { text: fullContent, parts } = await readChatStream(
+        res,
+        setStreamingContent,
+      );
 
       const assistantMsg: ChatMessageType = {
         id: uuidv4(),
         professorId: professor.id,
         role: "assistant",
         content: fullContent,
+        geminiParts: parts,
         createdAt: new Date().toISOString(),
       };
       addChat(assistantMsg);
@@ -140,6 +134,8 @@ export function ChatSection({ professor }: { professor: Professor }) {
       {/* Floating chat bubble */}
       {!open && (
         <button
+          type="button"
+          aria-label={`Open chat with ${professor.name}`}
           onClick={() => { setOpen(true); setMinimized(false); }}
           className="fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform hover:scale-105 active:scale-95"
         >
@@ -176,6 +172,7 @@ export function ChatSection({ professor }: { professor: Professor }) {
                 size="icon"
                 className="h-7 w-7"
                 onClick={(e) => { e.stopPropagation(); setMinimized(!minimized); }}
+                aria-label={minimized ? "Restore chat" : "Minimize chat"}
               >
                 <Minus className="h-3.5 w-3.5" />
               </Button>
@@ -184,6 +181,7 @@ export function ChatSection({ professor }: { professor: Professor }) {
                 size="icon"
                 className="h-7 w-7"
                 onClick={(e) => { e.stopPropagation(); setOpen(false); }}
+                aria-label="Close chat"
               >
                 <X className="h-3.5 w-3.5" />
               </Button>
@@ -221,6 +219,7 @@ export function ChatSection({ professor }: { professor: Professor }) {
 
               <div className="flex gap-2 border-t px-4 py-3">
                 <Input
+                  aria-label={`Message ${professor.name}`}
                   placeholder="Ask about this professor..."
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
@@ -233,7 +232,13 @@ export function ChatSection({ professor }: { professor: Professor }) {
                   disabled={streaming}
                   className="text-sm"
                 />
-                <Button onClick={handleSend} disabled={streaming || !input.trim()} size="icon" className="shrink-0">
+                <Button
+                  onClick={handleSend}
+                  disabled={streaming || !input.trim()}
+                  size="icon"
+                  className="shrink-0"
+                  aria-label="Send message"
+                >
                   {streaming ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (

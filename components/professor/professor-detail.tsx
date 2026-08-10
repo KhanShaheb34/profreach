@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useStorage } from "@/hooks/use-storage";
 import { getProfessor } from "@/lib/storage";
@@ -11,11 +11,20 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowLeft } from "lucide-react";
 
+const subscribeToHydration = () => () => {};
+const getClientHydrationSnapshot = () => true;
+const getServerHydrationSnapshot = () => false;
+
 export function ProfessorDetail({ id }: { id: string }) {
+  const hydrated = useSyncExternalStore(
+    subscribeToHydration,
+    getClientHydrationSnapshot,
+    getServerHydrationSnapshot,
+  );
   const getProf = useCallback(() => getProfessor(id), [id]);
   const professor = useStorage(getProf);
 
-  if (professor === undefined) {
+  if (!hydrated) {
     return (
       <div className="space-y-6">
         <Skeleton className="h-8 w-48" />
@@ -29,12 +38,12 @@ export function ProfessorDetail({ id }: { id: string }) {
       <div className="flex flex-col items-center justify-center py-16 text-center">
         <h2 className="text-lg font-medium">Professor not found</h2>
         <p className="text-sm text-muted-foreground mt-1">This professor may have been deleted.</p>
-        <Link href="/dashboard">
-          <Button variant="outline" className="mt-4">
+        <Button variant="outline" className="mt-4" asChild>
+          <Link href="/dashboard">
             <ArrowLeft className="h-4 w-4 mr-1" />
             Back to Dashboard
-          </Button>
-        </Link>
+          </Link>
+        </Button>
       </div>
     );
   }
@@ -42,11 +51,11 @@ export function ProfessorDetail({ id }: { id: string }) {
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
-        <Link href="/dashboard">
-          <Button variant="ghost" size="icon">
+        <Button variant="ghost" size="icon" asChild>
+          <Link href="/dashboard" aria-label="Back to dashboard">
             <ArrowLeft className="h-4 w-4" />
-          </Button>
-        </Link>
+          </Link>
+        </Button>
         <div>
           <h1 className="text-2xl font-bold">{professor.name}</h1>
           <p className="text-muted-foreground">

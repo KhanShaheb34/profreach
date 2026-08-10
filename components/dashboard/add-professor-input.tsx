@@ -61,6 +61,7 @@ export function AddProfessorInput() {
     <div className="flex gap-2">
       <div className="relative flex-1">
         <Input
+          aria-label="Professor name and university"
           placeholder="Search professor name and university (e.g. 'Dr. Jane Smith MIT')..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}

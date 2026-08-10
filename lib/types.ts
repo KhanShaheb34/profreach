@@ -45,12 +45,18 @@ export interface Professor {
   recentPapers: string[];
   websiteUrl: string;
   scholarUrl: string;
+  sources?: ResearchSource[];
   hiringStatus: HiringStatus;
   applicationStatus: ApplicationStatus;
   notes: string;
   lastContacted: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ResearchSource {
+  title: string;
+  url: string;
 }
 
 export interface Profile {
@@ -85,11 +91,18 @@ export interface MemoryItem {
   createdAt: string;
 }
 
+export interface GeminiTextPart {
+  text?: string;
+  thought?: boolean;
+  thoughtSignature?: string;
+}
+
 export interface ChatMessage {
   id: string;
   professorId: string;
   role: "user" | "assistant";
   content: string;
+  geminiParts?: GeminiTextPart[];
   createdAt: string;
 }
 

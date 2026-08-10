@@ -51,6 +51,7 @@ export function SmartMemory() {
       <CardContent className="space-y-4">
         <div className="flex gap-2">
           <Input
+            aria-label="New memory"
             placeholder="Add a memory..."
             value={newItem}
             onChange={(e) => setNewItem(e.target.value)}
@@ -59,6 +60,7 @@ export function SmartMemory() {
             }}
           />
           <Button size="icon" onClick={handleAdd} disabled={!newItem.trim()}>
+            <span className="sr-only">Add memory</span>
             <Plus className="h-4 w-4" />
           </Button>
         </div>
@@ -66,6 +68,7 @@ export function SmartMemory() {
         <div className="relative">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
+            aria-label="Search memories"
             placeholder="Search memories..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}

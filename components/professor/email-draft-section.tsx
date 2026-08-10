@@ -156,20 +156,23 @@ export function EmailDraftSection({ professor }: { professor: Professor }) {
                   {drafts.map((draft) => (
                     <div
                       key={draft.id}
-                      className="flex items-start justify-between rounded-lg border p-3 text-sm cursor-pointer hover:bg-accent"
-                      onClick={() => {
-                        setSubject(draft.subject);
-                        setBody(draft.body);
-                        setTemplate(draft.template);
-                      }}
+                      className="flex items-start justify-between rounded-lg border p-3 text-sm hover:bg-accent"
                     >
-                      <div className="min-w-0 flex-1">
+                      <button
+                        type="button"
+                        className="min-w-0 flex-1 cursor-pointer text-left"
+                        onClick={() => {
+                          setSubject(draft.subject);
+                          setBody(draft.body);
+                          setTemplate(draft.template);
+                        }}
+                      >
                         <p className="font-medium truncate">{draft.subject || "No subject"}</p>
                         <p className="text-xs text-muted-foreground">
                           {EMAIL_TEMPLATE_LABELS[draft.template]} &middot;{" "}
                           {new Date(draft.createdAt).toLocaleDateString()}
                         </p>
-                      </div>
+                      </button>
                       <Button
                         variant="ghost"
                         size="icon"
@@ -179,6 +182,7 @@ export function EmailDraftSection({ professor }: { professor: Professor }) {
                           deleteDraft(draft.id);
                           toast.success("Draft deleted");
                         }}
+                        aria-label={`Delete draft ${draft.subject || "without subject"}`}
                       >
                         <Trash2 className="h-3 w-3" />
                       </Button>

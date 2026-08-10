@@ -20,8 +20,27 @@ export function ProfileForm() {
 
   const form: Profile = { ...profile, ...draft };
 
+  function flushPendingDraft(showToast: boolean) {
+    if (Object.keys(pendingDraftRef.current).length === 0) return;
+    setProfile({
+      ...latestProfileRef.current,
+      ...pendingDraftRef.current,
+    });
+    pendingDraftRef.current = {};
+    if (showToast) toast.success("Profile saved", { duration: 1500 });
+  }
+
   useEffect(() => {
-    return () => clearTimeout(saveTimer.current);
+    return () => {
+      clearTimeout(saveTimer.current);
+      if (Object.keys(pendingDraftRef.current).length > 0) {
+        setProfile({
+          ...latestProfileRef.current,
+          ...pendingDraftRef.current,
+        });
+        pendingDraftRef.current = {};
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -35,14 +54,8 @@ export function ProfileForm() {
     // Auto-save with debounce
     clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => {
-      const updated = {
-        ...latestProfileRef.current,
-        ...pendingDraftRef.current,
-      };
-      setProfile(updated);
-      pendingDraftRef.current = {};
+      flushPendingDraft(true);
       setDraft({});
-      toast.success("Profile saved", { duration: 1500 });
     }, 1000);
   }
 
@@ -54,15 +67,17 @@ export function ProfileForm() {
       <CardContent className="space-y-4">
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
-            <Label>Full Name</Label>
+            <Label htmlFor="profile-name">Full Name</Label>
             <Input
+              id="profile-name"
               value={form.name}
               onChange={(e) => handleChange({ name: e.target.value })}
             />
           </div>
           <div className="space-y-2">
-            <Label>Email</Label>
+            <Label htmlFor="profile-email">Email</Label>
             <Input
+              id="profile-email"
               value={form.email}
               onChange={(e) => handleChange({ email: e.target.value })}
             />
@@ -71,15 +86,17 @@ export function ProfileForm() {
 
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
-            <Label>University</Label>
+            <Label htmlFor="profile-university">University</Label>
             <Input
+              id="profile-university"
               value={form.university}
               onChange={(e) => handleChange({ university: e.target.value })}
             />
           </div>
           <div className="space-y-2">
-            <Label>Degree</Label>
+            <Label htmlFor="profile-degree">Degree</Label>
             <Input
+              id="profile-degree"
               value={form.degree}
               onChange={(e) => handleChange({ degree: e.target.value })}
               placeholder="e.g. M.S. Computer Science"
@@ -89,15 +106,17 @@ export function ProfileForm() {
 
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
-            <Label>Field of Study</Label>
+            <Label htmlFor="profile-field">Field of Study</Label>
             <Input
+              id="profile-field"
               value={form.field}
               onChange={(e) => handleChange({ field: e.target.value })}
             />
           </div>
           <div className="space-y-2">
-            <Label>GPA</Label>
+            <Label htmlFor="profile-gpa">GPA</Label>
             <Input
+              id="profile-gpa"
               value={form.gpa}
               onChange={(e) => handleChange({ gpa: e.target.value })}
             />
@@ -107,6 +126,7 @@ export function ProfileForm() {
         <div className="space-y-2">
           <Label>Research Interests</Label>
           <TagInput
+            ariaLabel="Research interests"
             tags={form.researchInterests}
             onChange={(tags) => handleChange({ researchInterests: tags })}
             placeholder="Add research interest..."
@@ -116,6 +136,7 @@ export function ProfileForm() {
         <div className="space-y-2">
           <Label>Skills</Label>
           <TagInput
+            ariaLabel="Skills"
             tags={form.skills}
             onChange={(tags) => handleChange({ skills: tags })}
             placeholder="Add skill..."
@@ -125,6 +146,7 @@ export function ProfileForm() {
         <div className="space-y-2">
           <Label>Publications</Label>
           <TagInput
+            ariaLabel="Publications"
             tags={form.publications}
             onChange={(tags) => handleChange({ publications: tags })}
             placeholder="Add publication..."
@@ -132,8 +154,9 @@ export function ProfileForm() {
         </div>
 
         <div className="space-y-2">
-          <Label>Work Experience</Label>
+          <Label htmlFor="profile-work-experience">Work Experience</Label>
           <Textarea
+            id="profile-work-experience"
             value={form.workExperience}
             onChange={(e) => handleChange({ workExperience: e.target.value })}
             rows={3}
@@ -142,8 +165,9 @@ export function ProfileForm() {
         </div>
 
         <div className="space-y-2">
-          <Label>Professional Summary</Label>
+          <Label htmlFor="profile-summary">Professional Summary</Label>
           <Textarea
+            id="profile-summary"
             value={form.summary}
             onChange={(e) => handleChange({ summary: e.target.value })}
             rows={3}

@@ -10,6 +10,18 @@ import { exportAll, importAll, getProfessors, getMemory, getChats, getDrafts } f
 import { Download, Upload, Database, Users, FileText, Brain, MessageSquare, Mail } from "lucide-react";
 import { toast } from "sonner";
 
+function downloadBackup(data: unknown, filename: string) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], {
+    type: "application/json",
+  });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
 export function ExportControls() {
   const professors = useStorage(getProfessors);
   const { documents } = useDocuments();
@@ -20,21 +32,33 @@ export function ExportControls() {
 
   async function handleExport() {
     const data = await exportAll();
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `profreach-backup-${new Date().toISOString().split("T")[0]}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadBackup(
+      data,
+      `profreach-backup-${new Date().toISOString().split("T")[0]}.json`,
+    );
     toast.success("Data exported successfully");
   }
 
   function handleImport(file: File) {
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error("Backup files must be 10 MB or smaller");
+      return;
+    }
+    if (
+      !window.confirm(
+        "Import this backup and replace all current Profreach data? A pre-import backup will be downloaded first, and Profreach will attempt to restore it automatically if the import fails.",
+      )
+    ) {
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = async () => {
       try {
         const data = JSON.parse(reader.result as string);
+        const previous = await exportAll();
+        const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+        downloadBackup(previous, `profreach-pre-import-${timestamp}.json`);
         await importAll(data);
         toast.success("Data imported successfully");
       } catch (error) {

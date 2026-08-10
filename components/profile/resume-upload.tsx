@@ -74,6 +74,7 @@ export function ResumeUpload() {
       </CardHeader>
       <CardContent>
         <input
+          id="resume-upload"
           ref={inputRef}
           type="file"
           accept=".pdf"
@@ -83,8 +84,11 @@ export function ResumeUpload() {
             if (file) handleUpload(file);
           }}
         />
-        <div
-          className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-muted-foreground/25 p-8 text-center hover:border-muted-foreground/50 transition-colors cursor-pointer"
+        <button
+          type="button"
+          aria-label="Upload resume PDF"
+          disabled={loading}
+          className="flex w-full flex-col items-center justify-center rounded-lg border-2 border-dashed border-muted-foreground/25 p-8 text-center hover:border-muted-foreground/50 transition-colors cursor-pointer disabled:cursor-wait"
           onClick={() => inputRef.current?.click()}
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
@@ -107,7 +111,7 @@ export function ResumeUpload() {
               </p>
             </>
           )}
-        </div>
+        </button>
       </CardContent>
     </Card>
   );

@@ -10,6 +10,7 @@ import {
   type ChatMessage,
   type EmailDraft,
   type AppData,
+  type GeminiTextPart,
 } from "./types";
 import { DEFAULT_PROFILE } from "./constants";
 import {
@@ -18,6 +19,7 @@ import {
   getAllDocumentsFromDb,
   saveAllDocumentsToDb,
 } from "./document-db";
+import { safeExternalUrl } from "./safe-url";
 
 const STORAGE_EVENT = "profreach-storage-change";
 const KEYS = {
@@ -43,6 +45,20 @@ const HIRING_STATUS_VALUES = Object.values(HiringStatus);
 const DOCUMENT_CATEGORY_VALUES = Object.values(DocumentCategory);
 const EMAIL_TEMPLATE_VALUES = Object.values(EmailTemplate);
 let documentsMigrationPromise: Promise<void> | null = null;
+
+export class ImportRollbackError extends Error {
+  readonly originalError: unknown;
+  readonly rollbackErrors: unknown[];
+
+  constructor(originalError: unknown, rollbackErrors: unknown[]) {
+    super(
+      "Import failed and rollback was incomplete. Restore the pre-import backup that was downloaded before the import.",
+    );
+    this.name = "ImportRollbackError";
+    this.originalError = originalError;
+    this.rollbackErrors = rollbackErrors;
+  }
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -78,6 +94,14 @@ function sanitizeProfessor(value: unknown): Professor | null {
   if (!id || !name) return null;
 
   const now = new Date().toISOString();
+  const sources = Array.isArray(value.sources)
+    ? value.sources.flatMap((source) => {
+        if (!isRecord(source)) return [];
+        const url = safeExternalUrl(source.url);
+        if (!url) return [];
+        return [{ title: asString(source.title, new URL(url).hostname), url }];
+      })
+    : undefined;
   return {
     id,
     name,
@@ -87,8 +111,9 @@ function sanitizeProfessor(value: unknown): Professor | null {
     country: asString(value.country),
     researchAreas: asStringArray(value.researchAreas),
     recentPapers: asStringArray(value.recentPapers),
-    websiteUrl: asString(value.websiteUrl),
-    scholarUrl: asString(value.scholarUrl),
+    websiteUrl: safeExternalUrl(value.websiteUrl),
+    scholarUrl: safeExternalUrl(value.scholarUrl),
+    ...(sources ? { sources } : {}),
     hiringStatus: asEnum(
       value.hiringStatus,
       HIRING_STATUS_VALUES,
@@ -175,11 +200,29 @@ function sanitizeChatMessage(value: unknown): ChatMessage | null {
         : null;
   if (!role) return null;
 
+  const geminiParts = Array.isArray(value.geminiParts)
+    ? value.geminiParts
+        .map((part): GeminiTextPart | null => {
+          if (!isRecord(part)) return null;
+          const text = typeof part.text === "string" ? part.text : undefined;
+          const thought = typeof part.thought === "boolean" ? part.thought : undefined;
+          const thoughtSignature =
+            typeof part.thoughtSignature === "string"
+              ? part.thoughtSignature
+              : undefined;
+          return text !== undefined || thought !== undefined || thoughtSignature
+            ? { text, thought, thoughtSignature }
+            : null;
+        })
+        .filter((part): part is GeminiTextPart => part !== null)
+    : undefined;
+
   return {
     id,
     professorId,
     role,
     content,
+    ...(geminiParts?.length ? { geminiParts } : {}),
     createdAt: asString(value.createdAt, new Date().toISOString()),
   };
 }
@@ -282,7 +325,9 @@ async function migrateLegacyDocumentsIfNeeded(): Promise<void> {
 
 // Professors
 export function getProfessors(): Professor[] {
-  return get(KEYS.professors, []);
+  return get<unknown[]>(KEYS.professors, [])
+    .map(sanitizeProfessor)
+    .filter((professor): professor is Professor => professor !== null);
 }
 
 export function setProfessors(professors: Professor[]) {
@@ -378,7 +423,9 @@ export function deleteMemory(id: string) {
 
 // Chats
 export function getChats(): ChatMessage[] {
-  return get(KEYS.chats, []);
+  return get<unknown[]>(KEYS.chats, [])
+    .map(sanitizeChatMessage)
+    .filter((message): message is ChatMessage => message !== null);
 }
 
 export function setChats(chats: ChatMessage[]) {
@@ -442,12 +489,37 @@ export async function exportAll(): Promise<AppData> {
 
 export async function importAll(data: unknown) {
   const sanitized = sanitizeImportData(data);
-  setProfessors(sanitized.professors);
-  setProfile(sanitized.profile);
-  await setDocuments(sanitized.documents);
-  setMemory(sanitized.memory);
-  setChats(sanitized.chats);
-  setDrafts(sanitized.drafts);
+  const previous = await exportAll();
+
+  try {
+    await setDocuments(sanitized.documents);
+    setProfessors(sanitized.professors);
+    setProfile(sanitized.profile);
+    setMemory(sanitized.memory);
+    setChats(sanitized.chats);
+    setDrafts(sanitized.drafts);
+  } catch (error) {
+    const rollbackErrors: unknown[] = [];
+    const restore = async (operation: () => void | Promise<void>) => {
+      try {
+        await operation();
+      } catch (rollbackError) {
+        rollbackErrors.push(rollbackError);
+      }
+    };
+
+    await restore(() => setDocuments(previous.documents));
+    await restore(() => setProfessors(previous.professors));
+    await restore(() => setProfile(previous.profile));
+    await restore(() => setMemory(previous.memory));
+    await restore(() => setChats(previous.chats));
+    await restore(() => setDrafts(previous.drafts));
+
+    if (rollbackErrors.length > 0) {
+      throw new ImportRollbackError(error, rollbackErrors);
+    }
+    throw error;
+  }
 }
 
 // Subscribe helper for useSyncExternalStore

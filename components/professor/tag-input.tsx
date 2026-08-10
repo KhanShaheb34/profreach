@@ -8,9 +8,10 @@ interface TagInputProps {
   tags: string[];
   onChange: (tags: string[]) => void;
   placeholder?: string;
+  ariaLabel?: string;
 }
 
-export function TagInput({ tags, onChange, placeholder = "Add tag..." }: TagInputProps) {
+export function TagInput({ tags, onChange, placeholder = "Add tag...", ariaLabel }: TagInputProps) {
   const [input, setInput] = useState("");
 
   function handleKeyDown(e: KeyboardEvent<HTMLInputElement>) {
@@ -41,6 +42,7 @@ export function TagInput({ tags, onChange, placeholder = "Add tag..." }: TagInpu
           {tag}
           <button
             type="button"
+            aria-label={`Remove ${tag}`}
             onClick={() => removeTag(tag)}
             className="ml-0.5 hover:text-destructive"
           >
@@ -49,6 +51,7 @@ export function TagInput({ tags, onChange, placeholder = "Add tag..." }: TagInpu
         </span>
       ))}
       <Input
+        aria-label={ariaLabel}
         value={input}
         onChange={(e) => setInput(e.target.value)}
         onKeyDown={handleKeyDown}

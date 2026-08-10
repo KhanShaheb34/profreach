@@ -6,6 +6,7 @@ const isProtectedRoute = createRouteMatcher([
   "/profile(.*)",
   "/settings(.*)",
   "/export(.*)",
+  "/api/gemini(.*)",
 ]);
 
 export default clerkMiddleware(async (auth, req) => {

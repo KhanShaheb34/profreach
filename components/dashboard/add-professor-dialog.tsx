@@ -17,6 +17,8 @@ import { addProfessor } from "@/lib/storage";
 import { ApplicationStatus, HiringStatus } from "@/lib/types";
 import type { Professor } from "@/lib/types";
 import { toast } from "sonner";
+import { safeExternalUrl } from "@/lib/safe-url";
+import { ResearchSources } from "@/components/professor/research-sources";
 
 interface AddProfessorDialogProps {
   open: boolean;
@@ -78,8 +80,9 @@ export function AddProfessorDialog({ open, onOpenChange, initialData }: AddProfe
         .split("\n")
         .map((s) => s.trim())
         .filter(Boolean),
-      websiteUrl: form.websiteUrl.trim(),
-      scholarUrl: form.scholarUrl.trim(),
+      websiteUrl: safeExternalUrl(form.websiteUrl),
+      scholarUrl: safeExternalUrl(form.scholarUrl),
+      sources: initialData?.sources ?? [],
       hiringStatus: initialData?.hiringStatus ?? HiringStatus.Unknown,
       applicationStatus: ApplicationStatus.Interested,
       notes: form.notes.trim(),
@@ -213,6 +216,8 @@ export function AddProfessorDialog({ open, onOpenChange, initialData }: AddProfe
               rows={2}
             />
           </div>
+
+          <ResearchSources sources={initialData?.sources} />
         </div>
 
         <DialogFooter>

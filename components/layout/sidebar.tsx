@@ -31,7 +31,13 @@ function ThemeToggle() {
   }
 
   return (
-    <Button variant="ghost" size="icon" onClick={toggle} className="h-8 w-8">
+    <Button
+      variant="ghost"
+      size="icon"
+      onClick={toggle}
+      className="h-8 w-8"
+      aria-label={dark ? "Use light theme" : "Use dark theme"}
+    >
       {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
     </Button>
   );
@@ -79,6 +85,7 @@ export function Sidebar() {
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon">
+                <span className="sr-only">Open navigation</span>
                 <Menu className="h-5 w-5" />
               </Button>
             </SheetTrigger>
@@ -99,16 +106,16 @@ export function Sidebar() {
               </div>
               <div className="border-t p-3">
                 <div className="flex items-center justify-between gap-3">
-                  <a
-                    href="https://github.com/KhanShaheb34/profreach"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="Open GitHub repository"
-                  >
-                    <Button variant="outline" size="icon" className="h-9 w-9">
+                  <Button variant="outline" size="icon" className="h-9 w-9" asChild>
+                    <a
+                      href="https://github.com/KhanShaheb34/profreach"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Open GitHub repository"
+                    >
                       <Github className="h-4 w-4" />
-                    </Button>
-                  </a>
+                    </a>
+                  </Button>
                   <UserButton />
                 </div>
               </div>
@@ -146,16 +153,16 @@ export function Sidebar() {
         </div>
         <div className="border-t p-3">
           <div className="flex items-center justify-between gap-3">
-            <a
-              href="https://github.com/KhanShaheb34/profreach"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Open GitHub repository"
-            >
-              <Button variant="outline" size="icon" className="h-9 w-9">
+            <Button variant="outline" size="icon" className="h-9 w-9" asChild>
+              <a
+                href="https://github.com/KhanShaheb34/profreach"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Open GitHub repository"
+              >
                 <Github className="h-4 w-4" />
-              </Button>
-            </a>
+              </a>
+            </Button>
             <UserButton />
           </div>
         </div>

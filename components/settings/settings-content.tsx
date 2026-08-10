@@ -75,6 +75,7 @@ export function SettingsContent() {
                     size="icon"
                     className="h-8 w-8"
                     onClick={() => setShowKey(!showKey)}
+                    aria-label={showKey ? "Hide API key" : "Show API key"}
                   >
                     {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </Button>
@@ -83,6 +84,7 @@ export function SettingsContent() {
                     size="icon"
                     className="h-8 w-8 text-destructive"
                     onClick={handleRemove}
+                    aria-label="Remove API key"
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>

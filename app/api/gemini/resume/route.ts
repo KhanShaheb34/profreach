@@ -2,35 +2,71 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   GEMINI_FLASH_MODEL,
   getGeminiClient,
-  getGeminiText,
+  parseGeminiJson,
 } from "@/lib/gemini";
 import { resumeResponseSchema } from "@/lib/api-schemas";
-import { parseAiJsonObject } from "@/lib/ai-json";
+import { RESUME_JSON_SCHEMA } from "@/lib/gemini-json-schemas";
 import { MAX_RESUME_SIZE_BYTES } from "@/lib/constants";
+import {
+  PayloadTooLargeError,
+  authorizeAiRequest,
+  geminiRequestConfig,
+  readBodyBytes,
+  requestParsingErrorResponse,
+} from "@/lib/server/ai-request-guard";
+
+const MAX_RESUME_REQUEST_BYTES = MAX_RESUME_SIZE_BYTES + 512 * 1024;
 
 export async function POST(req: NextRequest) {
   try {
-    const formData = await req.formData();
-    const file = formData.get("file") as File | null;
-    const apiKey = formData.get("apiKey") as string | null;
+    const access = await authorizeAiRequest();
+    if (!access.ok) return access.response;
 
-    if (!apiKey) {
-      return NextResponse.json({ error: "API key is required. Set it in Settings." }, { status: 401 });
+    const requestBytes = await readBodyBytes(req, MAX_RESUME_REQUEST_BYTES);
+    let formData: FormData;
+    try {
+      formData = await new Request(req.url, {
+        method: req.method,
+        headers: req.headers,
+        body: requestBytes,
+      }).formData();
+    } catch {
+      return NextResponse.json(
+        { error: "Request must contain valid multipart form data." },
+        { status: 400, headers: access.headers },
+      );
+    }
+    const file = formData.get("file") as File | null;
+    const rawApiKey = formData.get("apiKey");
+    const apiKey = typeof rawApiKey === "string" ? rawApiKey.trim() : "";
+
+    if (!apiKey || apiKey.length > 256) {
+      return NextResponse.json(
+        { error: "A valid API key is required. Set it in Settings." },
+        { status: 400, headers: access.headers },
+      );
     }
 
     if (!file) {
-      return NextResponse.json({ error: "No file provided" }, { status: 400 });
+      return NextResponse.json({ error: "No file provided" }, { status: 400, headers: access.headers });
     }
 
     if (file.size > MAX_RESUME_SIZE_BYTES) {
-      return NextResponse.json({ error: "Resume is too large. Maximum size is 10 MB." }, { status: 400 });
+      throw new PayloadTooLargeError("Resume is too large. Maximum size is 10 MB.");
     }
 
     if (file.type && file.type !== "application/pdf") {
-      return NextResponse.json({ error: "Only PDF files are supported for resume parsing." }, { status: 400 });
+      return NextResponse.json({ error: "Only PDF files are supported for resume parsing." }, { status: 400, headers: access.headers });
     }
 
     const bytes = await file.arrayBuffer();
+    const signature = new TextDecoder().decode(new Uint8Array(bytes).slice(0, 5));
+    if (signature !== "%PDF-") {
+      return NextResponse.json(
+        { error: "The uploaded file is not a valid PDF." },
+        { status: 400, headers: access.headers },
+      );
+    }
     const base64 = Buffer.from(bytes).toString("base64");
 
     const client = getGeminiClient(apiKey);
@@ -63,16 +99,22 @@ export async function POST(req: NextRequest) {
 Return ONLY the JSON object, no markdown formatting.`,
         },
       ],
+      config: {
+        ...geminiRequestConfig(),
+        responseMimeType: "application/json",
+        responseJsonSchema: RESUME_JSON_SCHEMA,
+      },
     });
 
-    const text = getGeminiText(result);
-    const parsed = parseAiJsonObject(text, resumeResponseSchema);
-    return NextResponse.json(parsed);
+    const parsed = parseGeminiJson(result, resumeResponseSchema);
+    return NextResponse.json(parsed, { headers: access.headers });
   } catch (error) {
+    const parsingResponse = requestParsingErrorResponse(error);
+    if (parsingResponse) return parsingResponse;
     console.error("Resume parse error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Resume parsing failed" },
-      { status: 500 }
+      { error: "Resume parsing failed" },
+      { status: error instanceof DOMException && error.name === "TimeoutError" ? 504 : 502 }
     );
   }
 }

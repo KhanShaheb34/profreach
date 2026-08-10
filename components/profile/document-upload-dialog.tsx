@@ -92,7 +92,7 @@ export function DocumentUploadDialog({ open, onOpenChange }: DocumentUploadDialo
           <div className="space-y-2">
             <Label>Category</Label>
             <Select value={category} onValueChange={(v) => setCategory(v as DocumentCategory)}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="Document category">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -108,6 +108,7 @@ export function DocumentUploadDialog({ open, onOpenChange }: DocumentUploadDialo
           <div className="space-y-2">
             <Label>File</Label>
             <input
+              id="document-upload"
               ref={inputRef}
               type="file"
               className="hidden"
@@ -121,15 +122,17 @@ export function DocumentUploadDialog({ open, onOpenChange }: DocumentUploadDialo
                 setFile(nextFile);
               }}
             />
-            <div
-              className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed p-6 text-center cursor-pointer hover:border-muted-foreground/50 transition-colors"
+            <button
+              type="button"
+              aria-label="Select document to upload"
+              className="flex w-full flex-col items-center justify-center rounded-lg border-2 border-dashed p-6 text-center cursor-pointer hover:border-muted-foreground/50 transition-colors"
               onClick={() => inputRef.current?.click()}
             >
               <Upload className="h-6 w-6 text-muted-foreground" />
               <p className="mt-2 text-sm">
                 {file ? file.name : "Click to select file"}
               </p>
-            </div>
+            </button>
           </div>
         </div>
 

@@ -1,17 +1,34 @@
 import { NextRequest } from "next/server";
-import { GEMINI_FLASH_MODEL, getGeminiClient } from "@/lib/gemini";
+import {
+  GEMINI_FLASH_MODEL,
+  extractGeminiTextParts,
+  getGeminiClient,
+} from "@/lib/gemini";
 import { chatRequestSchema } from "@/lib/api-schemas";
+import {
+  authorizeAiRequest,
+  geminiRequestConfig,
+  readJsonBody,
+  requestParsingErrorResponse,
+} from "@/lib/server/ai-request-guard";
+import type { GeminiTextPart } from "@/lib/types";
 
 export async function POST(req: NextRequest) {
   try {
-    const parsed = chatRequestSchema.safeParse(await req.json());
+    const access = await authorizeAiRequest();
+    if (!access.ok) return access.response;
+
+    const parsed = chatRequestSchema.safeParse(await readJsonBody(req));
     if (!parsed.success) {
       return new Response(
         JSON.stringify({
           error: "Invalid request payload",
           details: parsed.error.issues.map((issue) => issue.message),
         }),
-        { status: 400, headers: { "Content-Type": "application/json" } },
+        {
+          status: 400,
+          headers: { "Content-Type": "application/json", ...access.headers },
+        },
       );
     }
     const { message, professor, profile, memory, history, apiKey } = parsed.data;
@@ -41,37 +58,47 @@ Help the applicant with questions about this professor, their research, how to a
 
     const chatHistory = history.map((msg) => ({
       role: msg.role === "user" ? "user" : "model",
-      parts: [{ text: msg.content }],
+      parts:
+        msg.role === "assistant" && msg.geminiParts?.length
+          ? msg.geminiParts
+          : [{ text: msg.content }],
     }));
 
-    const chat = client.chats.create({
+    const result = await client.models.generateContentStream({
       model: GEMINI_FLASH_MODEL,
-      history: [
-        { role: "user", parts: [{ text: "System context: " + systemContext }] },
-        {
-          role: "model",
-          parts: [
-            {
-              text: "I understand. I'm ready to help you with your professor outreach. What would you like to know?",
-            },
-          ],
-        },
+      contents: [
         ...chatHistory,
+        { role: "user", parts: [{ text: message }] },
       ],
+      config: {
+        ...geminiRequestConfig(),
+        systemInstruction: systemContext,
+      },
     });
-
-    const result = await chat.sendMessageStream({ message });
 
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
       async start(controller) {
+        const parts: GeminiTextPart[] = [];
         try {
           for await (const chunk of result) {
+            parts.push(
+              ...extractGeminiTextParts(
+                chunk.candidates?.[0]?.content?.parts,
+              ),
+            );
             const text = chunk.text;
             if (text) {
-              controller.enqueue(encoder.encode(text));
+              controller.enqueue(
+                encoder.encode(`${JSON.stringify({ type: "text", text })}\n`),
+              );
             }
           }
+          controller.enqueue(
+            encoder.encode(
+              `${JSON.stringify({ type: "metadata", parts })}\n`,
+            ),
+          );
           controller.close();
         } catch (err) {
           controller.error(err);
@@ -81,15 +108,21 @@ Help the applicant with questions about this professor, their research, how to a
 
     return new Response(stream, {
       headers: {
-        "Content-Type": "text/plain; charset=utf-8",
-        "Transfer-Encoding": "chunked",
+        "Content-Type": "application/x-ndjson; charset=utf-8",
+        "Cache-Control": "no-store",
+        ...access.headers,
       },
     });
   } catch (error) {
+    const parsingResponse = requestParsingErrorResponse(error);
+    if (parsingResponse) return parsingResponse;
     console.error("Chat error:", error);
     return new Response(
-      JSON.stringify({ error: error instanceof Error ? error.message : "Chat failed" }),
-      { status: 500, headers: { "Content-Type": "application/json" } }
+      JSON.stringify({ error: "Chat failed" }),
+      {
+        status: error instanceof DOMException && error.name === "TimeoutError" ? 504 : 502,
+        headers: { "Content-Type": "application/json" },
+      }
     );
   }
 }

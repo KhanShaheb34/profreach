@@ -28,6 +28,7 @@ export function MemoryItemCard({ item }: { item: MemoryItem }) {
       {editing ? (
         <div className="flex flex-1 gap-2">
           <Input
+            aria-label="Memory content"
             value={content}
             onChange={(e) => setContent(e.target.value)}
             className="flex-1"
@@ -41,6 +42,7 @@ export function MemoryItemCard({ item }: { item: MemoryItem }) {
             }}
           />
           <Button size="icon" variant="ghost" className="h-8 w-8" onClick={handleSave}>
+            <span className="sr-only">Save memory</span>
             <Check className="h-4 w-4" />
           </Button>
           <Button
@@ -51,6 +53,7 @@ export function MemoryItemCard({ item }: { item: MemoryItem }) {
               setEditing(false);
               setContent(item.content);
             }}
+            aria-label="Cancel editing memory"
           >
             <X className="h-4 w-4" />
           </Button>
@@ -75,6 +78,7 @@ export function MemoryItemCard({ item }: { item: MemoryItem }) {
           </div>
           <div className="flex gap-1 shrink-0">
             <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setEditing(true)}>
+              <span className="sr-only">Edit memory</span>
               <Pencil className="h-3 w-3" />
             </Button>
             <Button
@@ -82,6 +86,7 @@ export function MemoryItemCard({ item }: { item: MemoryItem }) {
               variant="ghost"
               className="h-7 w-7 text-destructive"
               onClick={handleDelete}
+              aria-label="Delete memory"
             >
               <Trash2 className="h-3 w-3" />
             </Button>

@@ -2,21 +2,30 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   GEMINI_FLASH_MODEL,
   getGeminiClient,
-  getGeminiText,
+  parseGeminiJson,
 } from "@/lib/gemini";
 import { emailRequestSchema, emailResponseSchema } from "@/lib/api-schemas";
-import { parseAiJsonObject } from "@/lib/ai-json";
+import { EMAIL_JSON_SCHEMA } from "@/lib/gemini-json-schemas";
+import {
+  authorizeAiRequest,
+  geminiRequestConfig,
+  readJsonBody,
+  requestParsingErrorResponse,
+} from "@/lib/server/ai-request-guard";
 
 export async function POST(req: NextRequest) {
   try {
-    const parsedRequest = emailRequestSchema.safeParse(await req.json());
+    const access = await authorizeAiRequest();
+    if (!access.ok) return access.response;
+
+    const parsedRequest = emailRequestSchema.safeParse(await readJsonBody(req));
     if (!parsedRequest.success) {
       return NextResponse.json(
         {
           error: "Invalid request payload",
           details: parsedRequest.error.issues.map((issue) => issue.message),
         },
-        { status: 400 },
+        { status: 400, headers: access.headers },
       );
     }
     const { professor, profile, template, memory, apiKey } = parsedRequest.data;
@@ -64,15 +73,21 @@ Return ONLY a JSON object:
     const result = await client.models.generateContent({
       model: GEMINI_FLASH_MODEL,
       contents: prompt,
+      config: {
+        ...geminiRequestConfig(),
+        responseMimeType: "application/json",
+        responseJsonSchema: EMAIL_JSON_SCHEMA,
+      },
     });
-    const text = getGeminiText(result);
-    const parsedResponse = parseAiJsonObject(text, emailResponseSchema);
-    return NextResponse.json(parsedResponse);
+    const parsedResponse = parseGeminiJson(result, emailResponseSchema);
+    return NextResponse.json(parsedResponse, { headers: access.headers });
   } catch (error) {
+    const parsingResponse = requestParsingErrorResponse(error);
+    if (parsingResponse) return parsingResponse;
     console.error("Email generation error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Email generation failed" },
-      { status: 500 }
+      { error: "Email generation failed" },
+      { status: error instanceof DOMException && error.name === "TimeoutError" ? 504 : 502 }
     );
   }
 }

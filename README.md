@@ -34,6 +34,15 @@ NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
 CLERK_SECRET_KEY=YOUR_SECRET_KEY
 ```
 
+Production AI routes fail closed unless a shared Upstash Redis rate limiter is
+configured. Add these deployment variables (local development uses an in-memory
+limiter):
+
+```bash
+UPSTASH_REDIS_REST_URL=YOUR_UPSTASH_REST_URL
+UPSTASH_REDIS_REST_TOKEN=YOUR_UPSTASH_REST_TOKEN
+```
+
 3. Run the app:
 
 ```bash
@@ -41,6 +50,26 @@ pnpm dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000).
+
+## Tests
+
+Run the unit and API contract tests:
+
+```bash
+pnpm test
+```
+
+The Playwright suite includes an authenticated Clerk dashboard check. Use Clerk
+development-instance keys and an existing test user's email:
+
+```bash
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=YOUR_TEST_PUBLISHABLE_KEY \
+CLERK_SECRET_KEY=YOUR_TEST_SECRET_KEY \
+E2E_CLERK_USER_EMAIL=test-user@example.com \
+pnpm test:e2e
+```
+
+The authenticated test is skipped when these credentials are not configured.
 
 ## Gemini API Key
 

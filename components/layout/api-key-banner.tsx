@@ -59,6 +59,7 @@ export function ApiKeyBanner() {
         </div>
         <div className="flex gap-2 items-center">
           <Input
+            aria-label="Gemini API key"
             type="password"
             placeholder="Paste your API key..."
             value={input}
@@ -77,6 +78,7 @@ export function ApiKeyBanner() {
             size="icon"
             className="h-8 w-8 shrink-0 text-amber-700 dark:text-amber-400"
             onClick={() => setDismissed(true)}
+            aria-label="Dismiss API key reminder"
           >
             <X className="h-4 w-4" />
           </Button>

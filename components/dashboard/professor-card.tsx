@@ -24,8 +24,10 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { toast } from "sonner";
+import { safeExternalUrl } from "@/lib/safe-url";
 
 export function ProfessorCard({ professor }: { professor: Professor }) {
+  const websiteUrl = safeExternalUrl(professor.websiteUrl);
   function handleStatusChange(status: ApplicationStatus) {
     updateProfessor(professor.id, { applicationStatus: status });
     toast.success(`Status updated to ${STATUS_LABELS[status]}`);
@@ -65,6 +67,7 @@ export function ProfessorCard({ professor }: { professor: Professor }) {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0">
+              <span className="sr-only">Professor actions</span>
               <MoreHorizontal className="h-4 w-4" />
             </Button>
           </DropdownMenuTrigger>
@@ -119,13 +122,14 @@ export function ProfessorCard({ professor }: { professor: Professor }) {
 
         <div className="mt-3 flex items-center justify-between">
           <div className="flex gap-2">
-            {professor.websiteUrl && (
+            {websiteUrl && (
               <a
-                href={professor.websiteUrl}
+                href={websiteUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-muted-foreground hover:text-foreground"
                 onClick={(e) => e.stopPropagation()}
+                aria-label={`Open ${professor.name}'s website`}
               >
                 <ExternalLink className="h-3.5 w-3.5" />
               </a>

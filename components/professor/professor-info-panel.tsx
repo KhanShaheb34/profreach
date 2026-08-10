@@ -20,9 +20,13 @@ import { STATUS_LABELS, HIRING_STATUS_LABELS } from "@/lib/constants";
 import type { Professor } from "@/lib/types";
 import { ExternalLink, Save } from "lucide-react";
 import { toast } from "sonner";
+import { safeExternalUrl } from "@/lib/safe-url";
+import { ResearchSources } from "./research-sources";
 
 export function ProfessorInfoPanel({ professor }: { professor: Professor }) {
   const [form, setForm] = useState(professor);
+  const websiteUrl = safeExternalUrl(form.websiteUrl);
+  const scholarUrl = safeExternalUrl(form.scholarUrl);
 
   useEffect(() => {
     setForm(professor);
@@ -37,8 +41,8 @@ export function ProfessorInfoPanel({ professor }: { professor: Professor }) {
       country: form.country,
       researchAreas: form.researchAreas,
       recentPapers: form.recentPapers,
-      websiteUrl: form.websiteUrl,
-      scholarUrl: form.scholarUrl,
+      websiteUrl,
+      scholarUrl,
       hiringStatus: form.hiringStatus,
       applicationStatus: form.applicationStatus,
       notes: form.notes,
@@ -58,15 +62,17 @@ export function ProfessorInfoPanel({ professor }: { professor: Professor }) {
       <CardContent className="space-y-4">
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
-            <Label>Name</Label>
+            <Label htmlFor="professor-name">Name</Label>
             <Input
+              id="professor-name"
               value={form.name}
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
             />
           </div>
           <div className="space-y-2">
-            <Label>Email</Label>
+            <Label htmlFor="professor-email">Email</Label>
             <Input
+              id="professor-email"
               value={form.email}
               onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
             />
@@ -75,15 +81,17 @@ export function ProfessorInfoPanel({ professor }: { professor: Professor }) {
 
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
-            <Label>University</Label>
+            <Label htmlFor="professor-university">University</Label>
             <Input
+              id="professor-university"
               value={form.university}
               onChange={(e) => setForm((f) => ({ ...f, university: e.target.value }))}
             />
           </div>
           <div className="space-y-2">
-            <Label>Department</Label>
+            <Label htmlFor="professor-department">Department</Label>
             <Input
+              id="professor-department"
               value={form.department}
               onChange={(e) => setForm((f) => ({ ...f, department: e.target.value }))}
             />
@@ -91,8 +99,9 @@ export function ProfessorInfoPanel({ professor }: { professor: Professor }) {
         </div>
 
         <div className="space-y-2">
-          <Label>Country</Label>
+          <Label htmlFor="professor-country">Country</Label>
           <Input
+            id="professor-country"
             value={form.country}
             onChange={(e) => setForm((f) => ({ ...f, country: e.target.value }))}
           />
@@ -107,7 +116,7 @@ export function ProfessorInfoPanel({ professor }: { professor: Professor }) {
                 setForm((f) => ({ ...f, applicationStatus: v as ApplicationStatus }))
               }
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label="Application status">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -127,7 +136,7 @@ export function ProfessorInfoPanel({ professor }: { professor: Professor }) {
                 setForm((f) => ({ ...f, hiringStatus: v as HiringStatus }))
               }
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label="Hiring status">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -144,6 +153,7 @@ export function ProfessorInfoPanel({ professor }: { professor: Professor }) {
         <div className="space-y-2">
           <Label>Research Areas</Label>
           <TagInput
+            ariaLabel="Research areas"
             tags={form.researchAreas}
             onChange={(tags) => setForm((f) => ({ ...f, researchAreas: tags }))}
             placeholder="Add research area..."
@@ -153,6 +163,7 @@ export function ProfessorInfoPanel({ professor }: { professor: Professor }) {
         <div className="space-y-2">
           <Label>Recent Papers</Label>
           <TagInput
+            ariaLabel="Recent papers"
             tags={form.recentPapers}
             onChange={(tags) => setForm((f) => ({ ...f, recentPapers: tags }))}
             placeholder="Add paper title..."
@@ -161,42 +172,57 @@ export function ProfessorInfoPanel({ professor }: { professor: Professor }) {
 
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
-            <Label>Website</Label>
+            <Label htmlFor="professor-website">Website</Label>
             <div className="flex gap-2">
               <Input
+                id="professor-website"
                 value={form.websiteUrl}
                 onChange={(e) => setForm((f) => ({ ...f, websiteUrl: e.target.value }))}
               />
-              {form.websiteUrl && (
-                <a href={form.websiteUrl} target="_blank" rel="noopener noreferrer">
-                  <Button variant="outline" size="icon" type="button">
+              {websiteUrl && (
+                <Button variant="outline" size="icon" type="button" asChild>
+                  <a
+                    href={websiteUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Open professor website"
+                  >
                     <ExternalLink className="h-4 w-4" />
-                  </Button>
-                </a>
+                  </a>
+                </Button>
               )}
             </div>
           </div>
           <div className="space-y-2">
-            <Label>Google Scholar</Label>
+            <Label htmlFor="professor-scholar">Google Scholar</Label>
             <div className="flex gap-2">
               <Input
+                id="professor-scholar"
                 value={form.scholarUrl}
                 onChange={(e) => setForm((f) => ({ ...f, scholarUrl: e.target.value }))}
               />
-              {form.scholarUrl && (
-                <a href={form.scholarUrl} target="_blank" rel="noopener noreferrer">
-                  <Button variant="outline" size="icon" type="button">
+              {scholarUrl && (
+                <Button variant="outline" size="icon" type="button" asChild>
+                  <a
+                    href={scholarUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Open Google Scholar profile"
+                  >
                     <ExternalLink className="h-4 w-4" />
-                  </Button>
-                </a>
+                  </a>
+                </Button>
               )}
             </div>
           </div>
         </div>
 
+        <ResearchSources sources={form.sources} />
+
         <div className="space-y-2">
-          <Label>Notes</Label>
+          <Label htmlFor="professor-notes">Notes</Label>
           <Textarea
+            id="professor-notes"
             value={form.notes}
             onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
             rows={3}

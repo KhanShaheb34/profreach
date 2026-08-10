@@ -2,21 +2,30 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   GEMINI_FLASH_MODEL,
   getGeminiClient,
-  getGeminiText,
+  parseGeminiJson,
 } from "@/lib/gemini";
 import { memoryRequestSchema, memoryResponseSchema } from "@/lib/api-schemas";
-import { parseAiJsonArray } from "@/lib/ai-json";
+import { MEMORY_JSON_SCHEMA } from "@/lib/gemini-json-schemas";
+import {
+  authorizeAiRequest,
+  geminiRequestConfig,
+  readJsonBody,
+  requestParsingErrorResponse,
+} from "@/lib/server/ai-request-guard";
 
 export async function POST(req: NextRequest) {
   try {
-    const parsedRequest = memoryRequestSchema.safeParse(await req.json());
+    const access = await authorizeAiRequest();
+    if (!access.ok) return access.response;
+
+    const parsedRequest = memoryRequestSchema.safeParse(await readJsonBody(req));
     if (!parsedRequest.success) {
-      return NextResponse.json({ memories: [] });
+      return NextResponse.json({ memories: [] }, { status: 400, headers: access.headers });
     }
     const { userMessage, assistantMessage, professorName, apiKey } = parsedRequest.data;
 
     if (!apiKey) {
-      return NextResponse.json({ memories: [] });
+      return NextResponse.json({ memories: [] }, { headers: access.headers });
     }
 
     const client = getGeminiClient(apiKey);
@@ -42,12 +51,21 @@ Return ONLY a JSON array of strings, each being a concise memory item:
     const result = await client.models.generateContent({
       model: GEMINI_FLASH_MODEL,
       contents: prompt,
+      config: {
+        ...geminiRequestConfig(),
+        responseMimeType: "application/json",
+        responseJsonSchema: MEMORY_JSON_SCHEMA,
+      },
     });
-    const text = getGeminiText(result);
-    const memories = parseAiJsonArray(text, memoryResponseSchema);
-    return NextResponse.json({ memories: memories.filter((m) => m.trim()) });
+    const memories = parseGeminiJson(result, memoryResponseSchema);
+    return NextResponse.json(
+      { memories: memories.filter((memory) => memory.trim()) },
+      { headers: access.headers },
+    );
   } catch (error) {
+    const parsingResponse = requestParsingErrorResponse(error);
+    if (parsingResponse) return parsingResponse;
     console.error("Memory extraction error:", error);
-    return NextResponse.json({ memories: [] });
+    return NextResponse.json({ memories: [] }, { status: 502 });
   }
 }

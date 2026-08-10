@@ -71,6 +71,7 @@ export function DocumentManager() {
                     size="icon"
                     className="h-8 w-8"
                     onClick={() => handleDownload(doc)}
+                    aria-label={`Download ${doc.name}`}
                   >
                     <Download className="h-4 w-4" />
                   </Button>
@@ -79,6 +80,7 @@ export function DocumentManager() {
                     size="icon"
                     className="h-8 w-8 text-destructive"
                     onClick={() => handleDelete(doc.id, doc.name)}
+                    aria-label={`Delete ${doc.name}`}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>

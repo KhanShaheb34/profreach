@@ -1,22 +1,32 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   GEMINI_FLASH_MODEL,
+  extractGroundingSources,
   getGeminiClient,
-  getGeminiText,
+  parseGeminiJson,
 } from "@/lib/gemini";
 import { lookupRequestSchema, lookupResponseSchema } from "@/lib/api-schemas";
-import { parseAiJsonObject } from "@/lib/ai-json";
+import { LOOKUP_JSON_SCHEMA } from "@/lib/gemini-json-schemas";
+import {
+  authorizeAiRequest,
+  geminiRequestConfig,
+  readJsonBody,
+  requestParsingErrorResponse,
+} from "@/lib/server/ai-request-guard";
 
 export async function POST(req: NextRequest) {
   try {
-    const parsedRequest = lookupRequestSchema.safeParse(await req.json());
+    const access = await authorizeAiRequest();
+    if (!access.ok) return access.response;
+
+    const parsedRequest = lookupRequestSchema.safeParse(await readJsonBody(req));
     if (!parsedRequest.success) {
       return NextResponse.json(
         {
           error: "Invalid request payload",
           details: parsedRequest.error.issues.map((issue) => issue.message),
         },
-        { status: 400 },
+        { status: 400, headers: access.headers },
       );
     }
     const { query, apiKey } = parsedRequest.data;
@@ -48,17 +58,24 @@ Return ONLY a valid JSON object with the following fields (use empty string or e
       model: GEMINI_FLASH_MODEL,
       contents: prompt,
       config: {
+        ...geminiRequestConfig(),
         tools: [{ googleSearch: {} }],
+        responseMimeType: "application/json",
+        responseJsonSchema: LOOKUP_JSON_SCHEMA,
       },
     });
-    const text = getGeminiText(result);
-    const parsedResponse = parseAiJsonObject(text, lookupResponseSchema);
-    return NextResponse.json(parsedResponse);
+    const parsedResponse = parseGeminiJson(result, lookupResponseSchema);
+    return NextResponse.json(
+      { ...parsedResponse, sources: extractGroundingSources(result) },
+      { headers: access.headers },
+    );
   } catch (error) {
+    const parsingResponse = requestParsingErrorResponse(error);
+    if (parsingResponse) return parsingResponse;
     console.error("Lookup error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Lookup failed" },
-      { status: 500 }
+      { error: "Lookup failed" },
+      { status: error instanceof DOMException && error.name === "TimeoutError" ? 504 : 502 }
     );
   }
 }
