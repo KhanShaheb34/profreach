@@ -15,6 +15,7 @@ vi.mock("@upstash/ratelimit", () => ({
 }));
 
 import {
+  AI_RATE_LIMIT,
   authorizeAiRequest,
   FixedWindowRateLimiter,
   PayloadTooLargeError,
@@ -24,6 +25,7 @@ import {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
   authMock.mockReset();
   distributedLimitMock.mockReset();
 });
@@ -60,6 +62,55 @@ describe("authorizeAiRequest", () => {
     const result = await authorizeAiRequest();
 
     expect(result.ok).toBe(true);
+  });
+
+  describe("when the shared limiter is configured but unreachable", () => {
+    function stubUnreachableSharedLimiter() {
+      vi.stubEnv("NODE_ENV", "production");
+      vi.stubEnv("KV_REST_API_URL", "https://example.upstash.io");
+      vi.stubEnv("KV_REST_API_TOKEN", "test-token");
+      vi.spyOn(console, "error").mockImplementation(() => {});
+    }
+
+    it("allows the request when the shared limiter times out", async () => {
+      authMock.mockResolvedValue({ userId: "user-timeout" });
+      stubUnreachableSharedLimiter();
+      // @upstash/ratelimit resolves like this when its timeout wins the race.
+      distributedLimitMock.mockResolvedValue({
+        success: true,
+        remaining: 0,
+        reset: 0,
+        reason: "timeout",
+      });
+
+      const result = await authorizeAiRequest();
+
+      expect(result.ok).toBe(true);
+    });
+
+    it("allows the request when the shared limiter throws", async () => {
+      authMock.mockResolvedValue({ userId: "user-throw" });
+      stubUnreachableSharedLimiter();
+      distributedLimitMock.mockRejectedValue(new Error("fetch failed"));
+
+      const result = await authorizeAiRequest();
+
+      expect(result.ok).toBe(true);
+    });
+
+    it("still enforces the per-user limit in memory", async () => {
+      authMock.mockResolvedValue({ userId: "user-over-limit" });
+      stubUnreachableSharedLimiter();
+      distributedLimitMock.mockRejectedValue(new Error("fetch failed"));
+
+      for (let i = 0; i < AI_RATE_LIMIT; i += 1) {
+        expect((await authorizeAiRequest()).ok).toBe(true);
+      }
+      const result = await authorizeAiRequest();
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.response.status).toBe(429);
+    });
   });
 });
 

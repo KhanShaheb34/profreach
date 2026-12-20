@@ -111,19 +111,29 @@ async function checkAiRateLimit(
 ): Promise<RateLimitResult | null> {
   const distributed = getDistributedRateLimiter();
   if (distributed) {
-    const result = await distributed.limit(userId);
-    if (result.reason === "timeout") {
-      throw new Error("Shared rate limiter timed out");
+    try {
+      const result = await distributed.limit(userId);
+      if (result.reason === "timeout") {
+        throw new Error("Shared rate limiter timed out");
+      }
+      return {
+        allowed: result.success,
+        remaining: result.remaining,
+        retryAfterSeconds: Math.max(
+          0,
+          Math.ceil((result.reset - Date.now()) / 1_000),
+        ),
+        resetAt: result.reset,
+      };
+    } catch (error) {
+      // A configured but unreachable Redis (for example an archived Upstash
+      // database) must not take the AI routes down: limit per instance instead.
+      console.error(
+        "Shared AI rate limiter unavailable, using in-memory fallback:",
+        error,
+      );
+      return aiRateLimiter.check(userId);
     }
-    return {
-      allowed: result.success,
-      remaining: result.remaining,
-      retryAfterSeconds: Math.max(
-        0,
-        Math.ceil((result.reset - Date.now()) / 1_000),
-      ),
-      resetAt: result.reset,
-    };
   }
 
   if (process.env.NODE_ENV === "production") return null;

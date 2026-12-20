@@ -38,7 +38,9 @@ Production AI routes fail closed unless a shared Upstash Redis rate limiter is
 configured. The Vercel Upstash integration supplies `KV_REST_API_URL` and
 `KV_REST_API_TOKEN` automatically. For a manually managed Upstash database, add
 the variables below. Local development uses an in-memory limiter when neither
-credential pair is configured.
+credential pair is configured. If a configured database is unreachable (for
+example, archived by Upstash for inactivity), the routes keep working and fall
+back to a per-instance in-memory limiter.
 
 ```bash
 UPSTASH_REDIS_REST_URL=YOUR_UPSTASH_REST_URL
